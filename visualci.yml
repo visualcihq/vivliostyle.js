@@ -1,0 +1,3 @@
+# VisualCI: https://visualci.com
+# Each snapshot is one laid-out page of a test document in
+# packages/core/test/files, named <category>/<file>/p<page>.png.

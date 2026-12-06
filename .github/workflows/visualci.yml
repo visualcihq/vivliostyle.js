@@ -1,0 +1,43 @@
+name: VisualCI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  layout:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "22"
+          cache: "yarn"
+      - run: yarn install --frozen-lockfile
+      - run: yarn build
+      - run: npx playwright install chromium --with-deps
+      # The layout test documents, laid out by this commit's viewer build:
+      # scripts/layout-regression.mjs with the local build ("prod",
+      # http://localhost:3300/viewer/lib/) on both sides, so it reads the test
+      # files from this checkout too. Its "actual" page images go to VisualCI.
+      # Four categories for now (151 documents, about 630 pages); drop the
+      # --category options to lay out all 588.
+      - name: Lay out the test documents
+        run: |
+          python3 -m http.server 3300 --bind 127.0.0.1 --directory packages > /tmp/http.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf -o /dev/null http://localhost:3300/viewer/lib/ && break; sleep 1; done
+          yarn test:layout-regression --baseline-viewer prod --actual-viewer prod --out-dir artifacts/layout \
+            --category "Table" --category "Multi-column" --category "Footnotes" --category "Page floats"
+          node visualci/collect.mjs artifacts/layout visualci-out
+      - uses: DocSpring/visualci/clients/github-action@v0.2.33
+        with:
+          token: ${{ secrets.VISUALCI_TOKEN }}
+          upload: visualci-out
