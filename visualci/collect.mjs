@@ -14,6 +14,7 @@ const images = fs.readdirSync(actualDir).filter((f) => f.endsWith(".png"));
 const slug = (s) => s.replace(/[^A-Za-z0-9._-]+/g, "-").replace(/^-+|-+$/g, "");
 
 let copied = 0;
+const used = new Set();
 const skipped = [];
 for (const entry of report.entries) {
   const pages = images.filter((f) => f.startsWith(`${entry.id}-`)).sort();
@@ -21,7 +22,11 @@ for (const entry of report.entries) {
     skipped.push(`${entry.category} :: ${entry.title} (${entry.changeType})`);
     continue;
   }
-  const name = entry.file.length ? entry.file.join("+") : "start-page";
+  // The same file can be laid out more than once with other viewer options
+  // (e.g. fontSize=18): a repeat gets its title added to the name.
+  let name = entry.file.length ? entry.file.join("+") : "start-page";
+  if (used.has(`${entry.category}/${name}`)) name += `--${slug(entry.title)}`;
+  used.add(`${entry.category}/${name}`);
   for (const file of pages) {
     const page = file.match(/-(p\d{4})\.png$/)[1];
     const target = path.join(dest, slug(entry.category), name, `${page}.png`);
